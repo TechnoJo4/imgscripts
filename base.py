@@ -9,20 +9,20 @@ def pngr(path):
 
 def pngw(path, data):
     f,_e = os.path.splitext(path)
-    return iio.imwrite(f + ".out.png", n.clip(data, 0, 255).astype('B').transpose(1, 2, 0), mode="RGBA")
+    return iio.imwrite(f + ".out.png", n.clip(n.rint(data), 0, 255).astype('B').transpose(1, 2, 0), mode="RGBA")
 
 # correct matmul
 def imgmmu(mat, img):
-    return n.einsum("ab,axy->bxy", mat, img)
+    return n.einsum("ab,bxy->axy", mat, img)
 
 # 0-255 RGB <-> 0-1 linear sRGB
-def lrgb(x: float):
-    return ((1.055) * ((x/255.0)**(1.0/2.4)) - 0.055) if x>0.0 else 0
-lrgb = n.vectorize(lrgb, otypes=[float])
+def lrgb(x):
+    s = n.asarray(x) / 255.0
+    return n.where(s <= 0.04045, s / 12.92, ((n.maximum(s, 0.04045) + 0.055) / 1.055)**2.4)
 
-def rgbl(x: float):
-    return 255.0*((((x + 0.055)/(1 + 0.055))**2.4) if x >= 0.04045 else (x / 12.92))
-rgbl = n.vectorize(rgbl, otypes=[float])
+def rgbl(l):
+    l = n.asarray(l, dtype=float)
+    return 255.0 * n.where(l <= 0.0031308, 12.92 * l, 1.055 * n.maximum(l, 0.0031308)**(1/2.4) - 0.055)
 
 # 0-1 RGB <-> (0-2pi, 0-1, 0-1) HSV
 def hsv_rgb(rgb):
@@ -110,11 +110,12 @@ def oklab_oklch(oklch):
 # blur
 def gaussian1(l, sigma):
     ax = n.linspace(-(l - 1) / 2., (l - 1) / 2., l)
-    return n.exp(-0.5 * n.square(ax) / n.square(sigma))
+    g = n.exp(-0.5 * n.square(ax) / n.square(sigma))
+    return g / n.sum(g)
 
 def gaussian2(l, sigma):
     gauss = gaussian1(l, sigma)
-    return n.outer(gauss, gauss) / n.sum(kernel)
+    return n.outer(gauss, gauss)
 
 def gaussianblur(img, l, sigma):
     kernel = gaussian1(l, sigma)

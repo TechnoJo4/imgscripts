@@ -29,7 +29,7 @@ def shift(path, target, shift):
 
     # lerp with shifted
     hsv[0] += 2*pi*shift
-    img = img = (1-t)*img + t*rgb_hsv(hsv)#n.array([t,t,t])#
+    img = (1-t)*img + t*rgb_hsv(hsv)#n.array([t,t,t])#
     img = rgbl(img)
 
     pngw(path, n.array([*img, A]))
